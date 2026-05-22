@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Snake Full Edition</title>
+
+<style>
+body{
+margin:0;
+overflow:hidden;
+font-family:Arial;
+background:linear-gradient(120deg,#0f0c29,#302b63,#24243e);
+}
+
+/* LOADING */
+#loading{
+position:absolute;
+width:100%;height:100%;
+background:black;
+color:white;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+z-index:10;
+}
+
+.bar{width:200px;height:10px;border:1px solid white;margin-top:10px;}
+.fill{height:100%;width:0%;background:cyan;}
+
+/* MENU */
+#menu{
+position:absolute;
+width:100%;
+height:100%;
+display:none;
+justify-content:center;
+align-items:center;
+flex-direction:column;
+color:white;
+background:rgba(0,0,0,0.8);
+}
+
+.panel{
+background:rgba(0,0,0,0.7);
+padding:20px;
+border-radius:12px;
+text-align:center;
+}
+
+button{margin:5px;padding:8px}
+
+/* SHOP */
+#shop{
+position:absolute;
+top:10px;
+right:10px;
+background:rgba(0,0,0,0.6);
+padding:10px;
+border-radius:10px;
+color:white;
+display:none;
+}
+
+/* HUD */
+#hud{
+position:absolute;
+top:10px;
+left:10px;
+color:white;
+font-size:14px;
+}
+
+/* MOBILE */
+#controls{
+position:absolute;
+bottom:10px;
+left:50%;
+transform:translateX(-50%);
+display:flex;
+gap:10px;
+}
+
+.btn{
+padding:10px;
+border-radius:8px;
+border:none;
+font-size:18px;
+}
+
+/* CANVAS */
+canvas{
+display:block;
+margin:auto;
+background:#111;
+border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOADING -->
+<div id="loading">
+<h2>Marvin Keller Game Studio</h2>
+<div class="bar"><div class="fill" id="fill"></div></div>
+</div>
+
+<!-- MENU -->
+<div id="menu">
+<div class="panel">
+<h1>🐍 Snake Full Edition</h1>
+
+<button onclick="start(false)">Start</button>
+<button onclick="start(true)">AI Mode</button>
+<button onclick="toggleShop()">Shop</button>
+
+</div>
+</div>
+
+<!-- SHOP -->
+<div id="shop">
+<h3>🐍 Shop</h3>
+<button onclick="buy('lime',0)">Green</button>
+<button onclick="buy('cyan',10)">Cyan</button>
+<button onclick="buy('pink',20)">Pink</button>
+<button onclick="buy('gold',30)">Gold</button>
+<br>
+Coins: <span id="coinsUI">0</span>
+</div>
+
+<!-- HUD -->
+<div id="hud"></div>
+
+<!-- CONTROLS -->
+<div id="controls">
+<button class="btn" onclick="dir='LEFT'">⬅️</button>
+<button class="btn" onclick="dir='UP'">⬆️</button>
+<button class="btn" onclick="dir='DOWN'">⬇️</button>
+<button class="btn" onclick="dir='RIGHT'">➡️</button>
+</div>
+
+<canvas id="game" width="420" height="420"></canvas>
+
+<script>
+
+const c=document.getElementById("game");
+const ctx=c.getContext("2d");
+
+let size=20;
+let snake,food,dir="RIGHT";
+let score=0;
+let coins=0;
+let skin="lime";
+let ai=false;
+
+/* PROFILE */
+let profile=JSON.parse(localStorage.getItem("profile")||"{}");
+if(!profile.coins) profile.coins=0;
+if(!profile.high) profile.high=0;
+
+/* SHOP */
+function toggleShop(){
+let s=document.getElementById("shop");
+s.style.display=(s.style.display==="block")?"none":"block";
+updateCoins();
+}
+
+function buy(color,cost){
+if(profile.coins>=cost){
+profile.coins-=cost;
+skin=color;
+updateCoins();
+saveProfile();
+}
+}
+
+function updateCoins(){
+document.getElementById("coinsUI").innerText=profile.coins;
+}
+
+function saveProfile(){
+localStorage.setItem("profile",JSON.stringify(profile));
+}
+
+/* LOADING */
+let load=0;
+let loader=setInterval(()=>{
+load+=5;
+document.getElementById("fill").style.width=load+"%";
+if(load>=100){
+clearInterval(loader);
+document.getElementById("loading").style.display="none";
+document.getElementById("menu").style.display="flex";
+}
+},60);
+
+/* START */
+function start(mode){
+ai=mode;
+document.getElementById("menu").style.display="none";
+
+snake=[{x:200,y:200}];
+dir="RIGHT";
+food=spawn();
+score=0;
+coins=0;
+
+loop();
+}
+
+/* SPAWN */
+function spawn(){
+return {
+x:Math.floor(Math.random()*21)*size,
+y:Math.floor(Math.random()*21)*size
+};
+}
+
+/* AI */
+function aiMove(){
+let h=snake[0];
+
+if(food.x<h.x) dir="LEFT";
+else if(food.x>h.x) dir="RIGHT";
+else if(food.y<h.y) dir="UP";
+else dir="DOWN";
+}
+
+/* CONTROLS */
+document.addEventListener("keydown",e=>{
+if(e.key==="ArrowLeft" && dir!=="RIGHT") dir="LEFT";
+if(e.key==="ArrowRight" && dir!=="LEFT") dir="RIGHT";
+if(e.key==="ArrowUp" && dir!=="DOWN") dir="UP";
+if(e.key==="ArrowDown" && dir!=="UP") dir="DOWN";
+});
+
+/* LOOP */
+function loop(){
+
+if(ai) aiMove();
+
+ctx.clearRect(0,0,420,420);
+
+/* dynamic frame */
+let frame=410 + Math.min(snake.length*2,50);
+ctx.strokeStyle="cyan";
+ctx.lineWidth=3;
+ctx.strokeRect(5,5,frame,frame);
+
+/* food */
+ctx.fillStyle="red";
+ctx.beginPath();
+ctx.arc(food.x+10,food.y+10,7,0,Math.PI*2);
+ctx.fill();
+
+/* snake */
+ctx.fillStyle=skin;
+snake.forEach(s=>{
+ctx.fillRect(s.x,s.y,size,size);
+});
+
+let h={...snake[0]};
+
+if(dir==="LEFT")h.x-=size;
+if(dir==="RIGHT")h.x+=size;
+if(dir==="UP")h.y-=size;
+if(dir==="DOWN")h.y+=size;
+
+/* teleport */
+if(h.x<0)h.x=400;
+if(h.x>400)h.x=0;
+if(h.y<0)h.y=400;
+if(h.y>400)h.y=0;
+
+/* collision */
+if(snake.some(s=>s.x===h.x&&s.y===h.y)){
+gameOver();
+return;
+}
+
+snake.unshift(h);
+
+/* eat */
+if(h.x===food.x && h.y===food.y){
+food=spawn();
+score++;
+profile.coins+=2; // balanced reward
+coins+=2;
+updateCoins();
+saveProfile();
+}else snake.pop();
+
+/* HUD */
+document.getElementById("hud").innerHTML=
+"Score: "+score+
+"<br>Coins (session): "+coins+
+"<br>Total Coins: "+profile.coins+
+"<br>AI: "+ai+
+"<br>Snake: "+snake.length;
+
+/* speed */
+setTimeout(loop,140);
+}
+
+/* GAME OVER */
+function gameOver(){
+profile.high=Math.max(profile.high,score);
+profile.coins+=coins;
+saveProfile();
+
+document.getElementById("menu").style.display="flex";
+alert("Game Over! Score: "+score);
+}
+
+</script>
+
+</body>
+</html>
